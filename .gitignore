@@ -23,6 +23,7 @@ credentials/
 # Build, runtime, and editor state
 .cache/
 .run/
+.tmp/
 .venv/
 __pycache__/
 *.py[cod]

@@ -111,7 +111,8 @@ def main():
     try:
         p.require(os.uname().sysname=='Linux','LINUX_TARGET_REQUIRED');uid=identity();selected=credentials()
         context=tls_context(str(CREDENTIALS/'vision-ca'),str(CREDENTIALS/'vision-certificate'),str(CREDENTIALS/'vision-private-key'))
-        gateway=Gateway(context);exchange=Exchange(selected['sourceId'],selected['componentEpoch'],gateway.context,gateway.publish)
+        from .feature_profile import NATIVE_DISPLAY
+        gateway=Gateway(context);exchange=Exchange(selected['sourceId'],selected['componentEpoch'],gateway.context,gateway.publish,native_display=NATIVE_DISPLAY)
         server=Server(exchange,gateway,uid)
         for name in (signal.SIGINT,signal.SIGTERM):signal.signal(name,lambda *_:server.stop.set())
         server.run();return 0

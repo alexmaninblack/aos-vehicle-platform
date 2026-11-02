@@ -16,12 +16,13 @@ ROLES={'perception-publish':('status','publish'),'perception-read':('status','la
 
 
 class Exchange:
-    def __init__(self,source_id,component_epoch,context_fetch,result_publish,clock=time.monotonic,epoch=None):
+    def __init__(self,source_id,component_epoch,context_fetch,result_publish,clock=time.monotonic,epoch=None,native_display=False):
         p.identity(source_id);p.identity(component_epoch)
         self.source=source_id;self.component=component_epoch;self.fetch=context_fetch;self.post=result_publish
         self.clock=clock;self.epoch=epoch or str(uuid4());p.identity(self.epoch);self.active=True
         self.contexts=OrderedDict();self.raw=None;self.interpreted=None;self.raw_at=0.;self.interpreted_at=0.
         self.marks={};self.binding=None;self.replaced=0;self.rejected=0
+        p.require(type(native_display) is bool,'NATIVE_DISPLAY_PROFILE_INVALID');self.native_display=native_display
 
     def close(self):
         self.active=False;self.raw=None;self.interpreted=None;self.contexts.clear()
@@ -115,6 +116,10 @@ class Exchange:
             p.require(self.raw is not None and self.raw['binding']==value['binding'] and self.raw['frames']==value['frames'],'ASSESSMENT_INPUT_UNAVAILABLE')
             expected=dict(self.raw['producer'],modelProfile=self.raw['modelProfile'],preprocessingProfile=self.raw['preprocessingProfile'])
             p.require(value['input']==expected,'ASSESSMENT_INPUT_MISMATCH')
-            p.require(self.post(copy.deepcopy(value)) is True,'GATEWAY_RESULT_UNCONFIRMED')
+            if self.native_display:
+                from .visualization import project,envelope
+                transmitted=envelope(copy.deepcopy(value),project(self.raw,value,contexts[-1]))
+            else:transmitted=copy.deepcopy(value)
+            p.require(self.post(transmitted) is True,'GATEWAY_RESULT_UNCONFIRMED')
             self.interpreted=copy.deepcopy(value);self.interpreted_at=self.clock()
         self.remember(kind,value);return self.response('ACCEPTED','CURRENT'),None

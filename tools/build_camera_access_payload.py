@@ -29,7 +29,7 @@ def payload(version):
         for path in sorted(source.glob("*.py")):
             if path.name != "vision_image.py":
                 entries["aos_camera_access/"+path.name] = path.read_bytes()
-        if version == '0.1.2':
+        if version in ('0.1.2','0.1.3'):
             pin=json.loads((ROOT/'contracts/camera-access/vision-exchange-source.json').read_bytes())
             for row in pin['files']:
                 path=ROOT/row['path'];raw=path.read_bytes()
@@ -37,6 +37,9 @@ def payload(version):
                 entries['vision_common/'+path.name]=raw
             for path in sorted((ROOT/'camera-access/src/aos_vision_exchange').glob('*.py')):
                 entries['aos_vision_exchange/'+path.name]=path.read_bytes()
+            entries['aos_vision_exchange/feature_profile.py']=(
+                '# SPDX-FileCopyrightText: 2026 maninblack\n# SPDX-License-Identifier: Apache-2.0\n'
+                'NATIVE_DISPLAY = '+repr(version=='0.1.3')+'\n').encode()
         for name, raw in sorted(entries.items()):
             item = zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0))
             item.external_attr = 0o100644 << 16

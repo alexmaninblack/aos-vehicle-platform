@@ -49,7 +49,13 @@ class Gateway:
         p.require(status==200,'GATEWAY_CONTEXT_REJECTED');return value
 
     def publish(self,value):
-        p.assessment(value);status,result=self.exchange('POST','/vision/v1/results',value)
+        if value.get('kind')=='assessment-display':
+            from .visualization import validate
+            p.fields(value,('schemaVersion','kind','assessment','visualization'))
+            p.require(type(value['schemaVersion']) is int and value['schemaVersion']==2,'DISPLAY_ENVELOPE_VERSION_INVALID')
+            p.assessment(value['assessment']);validate(value['visualization'])
+        else:p.assessment(value)
+        status,result=self.exchange('POST','/vision/v1/results',value)
         p.fields(result,('schemaVersion','state','reason'))
         p.require(type(result['schemaVersion']) is int and result['schemaVersion']==1 and result['state']=='ACCEPTED'
             and result['reason'] in ('CURRENT','IDEMPOTENT') and status in (200,202),'GATEWAY_RESULT_REJECTED');return True
