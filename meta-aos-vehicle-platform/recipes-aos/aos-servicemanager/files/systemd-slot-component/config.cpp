@@ -29,6 +29,8 @@ constexpr auto cDemoSafeStopReadTimeoutMilliseconds = 1000U;
 constexpr auto cSafeStopCancelTimeoutSeconds = 2U;
 constexpr auto cVehicleStateRole = "PLATFORM_UPDATE_RUNTIME";
 constexpr auto cVehicleStateEndpoint = "wss://10.0.0.1:6443";
+constexpr auto cJetsonCameraType = "jetson-orin-nano-secondary-camera-access";
+constexpr auto cJetsonVehicleStateEndpoint = "wss://192.168.247.1:6443";
 constexpr auto cVehicleStateServerName = "127.0.0.1";
 constexpr auto cCredentialDirectory = "/run/credentials/aos-sm.service/";
 
@@ -38,6 +40,7 @@ Error ParseConfig(const RuntimeConfig &config,
                   SystemdSlotComponentConfig &result) {
   bool demoLocalInputs = false;
   bool cameraAccess = false;
+  const bool jetsonCamera = config.mType == cJetsonCameraType;
   try {
     const auto object =
         common::utils::CaseInsensitiveObjectWrapper(config.mConfig);
@@ -49,6 +52,7 @@ Error ParseConfig(const RuntimeConfig &config,
     }
     cameraAccess = profile == "camera-access-v1";
     const bool cameraType = config.mType == "camera-access" ||
+        jetsonCamera ||
         config.mType == "aos-vm-1.0.0-main-qemuarm64-camera-access" ||
         config.mType == "aos-vision-vm-1.0.0-main-qemuarm64-camera-access";
     if (cameraType != cameraAccess) {
@@ -116,7 +120,8 @@ Error ParseConfig(const RuntimeConfig &config,
       result.mSafeStopCancelTimeoutSeconds != cSafeStopCancelTimeoutSeconds ||
       (result.mSafeStopFreshnessProfile != "standard" &&
        result.mSafeStopFreshnessProfile != "demo-5s") ||
-      result.mVehicleState.mEndpoint != cVehicleStateEndpoint ||
+      result.mVehicleState.mEndpoint !=
+          (jetsonCamera ? cJetsonVehicleStateEndpoint : cVehicleStateEndpoint) ||
       result.mVehicleState.mServerName != cVehicleStateServerName ||
       result.mVehicleState.mRole != cVehicleStateRole ||
       result.mVehicleState.mCACredential !=
@@ -136,6 +141,7 @@ Error ParseConfig(const RuntimeConfig &config,
     const std::string type = config.mType;
     if (result.mWorkingDir != "/var/aos/workdirs/sm/runtimes/systemd-slot-camera-access" ||
         (type != "camera-access" &&
+         type != cJetsonCameraType &&
          type != "aos-vm-1.0.0-main-qemuarm64-camera-access" &&
          type != "aos-vision-vm-1.0.0-main-qemuarm64-camera-access")) {
       return Error(ErrorEnum::eInvalidArgument, "Camera Access target is not isolated");
