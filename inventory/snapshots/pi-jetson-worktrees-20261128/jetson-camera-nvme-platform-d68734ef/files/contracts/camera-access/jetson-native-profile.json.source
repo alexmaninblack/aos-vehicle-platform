@@ -1,0 +1,18 @@
+{
+  "$comment": "SPDX-FileCopyrightText: 2026 EPAM Systems, Inc.; SPDX-License-Identifier: Apache-2.0",
+  "schemaVersion": 1,
+  "componentProfile": "camera-access-v1",
+  "runtimePlugin": "systemd-slot-component",
+  "runtimeType": "jetson-orin-nano-secondary-camera-access",
+  "component": "camera-access",
+  "nodeType": "jetson-orin-nano-secondary",
+  "architecture": "arm64",
+  "workingDirectory": "/var/aos/workdirs/sm/runtimes/systemd-slot-camera-access",
+  "unit": "aos-camera-access.service",
+  "healthAdapter": "/usr/libexec/aos-camera-access-health",
+  "vehicleStateEndpoint": "wss://192.168.247.1:6443",
+  "vehicleStateServerName": "127.0.0.1",
+  "credentialOwner": "Existing Source owner and systemd credential projection; no new certificate or enrollment authority",
+  "activation": "Unchanged native Safe Stop and durable component transaction; physical Source binding and exact Cloud recipients must be qualified before deployment",
+  "storeContract": "contracts/camera-access/store.v1.json"
+}

@@ -1,0 +1,146 @@
+{
+  "schema": 1,
+  "comment": "SPDX-License-Identifier: MIT; Copyright (C) 2026 EPAM Systems, Inc.",
+  "checkpoints": [
+    {
+      "id": "jetson-camera-nvme-platform-d68734ef",
+      "worktreePath": "/Volumes/SDV-Dev/sdv/worktrees/jetson-camera-nvme-platform",
+      "baseCommit": "b4aaac446ff420a56c6111d23fb95719e20c804d",
+      "branch": "codex/jetson-camera-nvme",
+      "excluded": [],
+      "files": [
+        {
+          "path": "camera-access/src/aos_vision_exchange/core.py",
+          "status": " M",
+          "mode": "100644",
+          "bytes": 14833,
+          "sha256": "144c8a4bd968e9c1fcffc9832fa0a0411e8ca70bb821e92fa4ed6b697022b9fd",
+          "archivePath": "inventory/snapshots/pi-jetson-worktrees-20261128/jetson-camera-nvme-platform-d68734ef/files/camera-access/src/aos_vision_exchange/core.py.source"
+        },
+        {
+          "path": "camera-access/src/aos_vision_exchange/daemon.py",
+          "status": " M",
+          "mode": "100644",
+          "bytes": 7584,
+          "sha256": "cc1c6429717182666b88790cf45849c1970895fcebaf90a61230dfc935064e48",
+          "archivePath": "inventory/snapshots/pi-jetson-worktrees-20261128/jetson-camera-nvme-platform-d68734ef/files/camera-access/src/aos_vision_exchange/daemon.py.source"
+        },
+        {
+          "path": "camera-access/src/aos_vision_exchange/transport.py",
+          "status": " M",
+          "mode": "100644",
+          "bytes": 4976,
+          "sha256": "bf624ebe04e843b27c48726da5edcbdb086997f3543c842f999a1a6ae4448398",
+          "archivePath": "inventory/snapshots/pi-jetson-worktrees-20261128/jetson-camera-nvme-platform-d68734ef/files/camera-access/src/aos_vision_exchange/transport.py.source"
+        },
+        {
+          "path": "camera-access/src/aos_vision_exchange/visualization.py",
+          "status": " M",
+          "mode": "100644",
+          "bytes": 4368,
+          "sha256": "e9636d728c7dc075c3565e9fe75dbd34d721249377ace9242c2c0426293d0a61",
+          "archivePath": "inventory/snapshots/pi-jetson-worktrees-20261128/jetson-camera-nvme-platform-d68734ef/files/camera-access/src/aos_vision_exchange/visualization.py.source"
+        },
+        {
+          "path": "meta-aos-vehicle-platform/recipes-aos/aos-servicemanager/files/systemd-slot-component/config.cpp",
+          "status": " M",
+          "mode": "100644",
+          "bytes": 9346,
+          "sha256": "328a99d338e6200da9a7dd15d9dea68fef2a80a1d41d76b8659d3271eabb66b1",
+          "archivePath": "inventory/snapshots/pi-jetson-worktrees-20261128/jetson-camera-nvme-platform-d68734ef/files/meta-aos-vehicle-platform/recipes-aos/aos-servicemanager/files/systemd-slot-component/config.cpp.source"
+        },
+        {
+          "path": "meta-aos-vehicle-platform/recipes-aos/aos-servicemanager/files/systemd-slot-component/tests/runtime.cpp",
+          "status": " M",
+          "mode": "100644",
+          "bytes": 78921,
+          "sha256": "cce7c2f54896d3283127e730840eb020326f8b1eadff21be26c2470c730c9dff",
+          "archivePath": "inventory/snapshots/pi-jetson-worktrees-20261128/jetson-camera-nvme-platform-d68734ef/files/meta-aos-vehicle-platform/recipes-aos/aos-servicemanager/files/systemd-slot-component/tests/runtime.cpp.source"
+        },
+        {
+          "path": "tests/test_vision_exchange.py",
+          "status": " M",
+          "mode": "100644",
+          "bytes": 12712,
+          "sha256": "f0e8f8c821a2ef8e8b1ccd7f86cdf683578e00945d50f530ee61760b56025dca",
+          "archivePath": "inventory/snapshots/pi-jetson-worktrees-20261128/jetson-camera-nvme-platform-d68734ef/files/tests/test_vision_exchange.py.source"
+        },
+        {
+          "path": "tests/test_vision_visualization.py",
+          "status": " M",
+          "mode": "100644",
+          "bytes": 7386,
+          "sha256": "90a04ae6d34534e3ecb6dc9366dad375114af9b8691d026104a9f793043508d5",
+          "archivePath": "inventory/snapshots/pi-jetson-worktrees-20261128/jetson-camera-nvme-platform-d68734ef/files/tests/test_vision_visualization.py.source"
+        },
+        {
+          "path": "contracts/camera-access/jetson-native-profile.json",
+          "status": "??",
+          "mode": "100644",
+          "bytes": 1006,
+          "sha256": "6cf97cae5e7f9dd6e3abbf317bd7eda9a52ac6552619f7c4be5446be2d7e7a9c",
+          "archivePath": "inventory/snapshots/pi-jetson-worktrees-20261128/jetson-camera-nvme-platform-d68734ef/files/contracts/camera-access/jetson-native-profile.json.source"
+        },
+        {
+          "path": "docs/jetson-camera-access.md",
+          "status": "??",
+          "mode": "100644",
+          "bytes": 2431,
+          "sha256": "9a5885ebc6efee688a6ee524916a092b1b00eb1a06ec8f4650709de55061583d",
+          "archivePath": "inventory/snapshots/pi-jetson-worktrees-20261128/jetson-camera-nvme-platform-d68734ef/files/docs/jetson-camera-access.md.source"
+        },
+        {
+          "path": "tests/test_vision_exchange_server.py",
+          "status": "??",
+          "mode": "100644",
+          "bytes": 20305,
+          "sha256": "cd61008a9d27f1a0304a3405c988d6b3cdfe6591ee61d3adafc894851c7a68c4",
+          "archivePath": "inventory/snapshots/pi-jetson-worktrees-20261128/jetson-camera-nvme-platform-d68734ef/files/tests/test_vision_exchange_server.py.source"
+        }
+      ],
+      "restoredTree": "017a71a9b0ae5baf4d9273a21f7c7a3a551ce688"
+    },
+    {
+      "id": "vision-camera-platform-36be971e",
+      "worktreePath": "/Volumes/SDV-Dev/sdv/worktrees/vision-camera-platform",
+      "baseCommit": "b4aaac446ff420a56c6111d23fb95719e20c804d",
+      "branch": "codex/vision-pilot-single-node",
+      "excluded": [],
+      "files": [
+        {
+          "path": "camera-access/src/aos_vision_exchange/core.py",
+          "status": " M",
+          "mode": "100644",
+          "bytes": 12609,
+          "sha256": "06d99a9be95eb44b0ca21a531e3797badd4bb11bf6160b8c09c4a91f86bcd1cd",
+          "archivePath": "inventory/snapshots/pi-jetson-worktrees-20261128/vision-camera-platform-36be971e/files/camera-access/src/aos_vision_exchange/core.py.source"
+        },
+        {
+          "path": "camera-access/src/aos_vision_exchange/daemon.py",
+          "status": " M",
+          "mode": "100644",
+          "bytes": 7584,
+          "sha256": "cc1c6429717182666b88790cf45849c1970895fcebaf90a61230dfc935064e48",
+          "archivePath": "inventory/snapshots/pi-jetson-worktrees-20261128/vision-camera-platform-36be971e/files/camera-access/src/aos_vision_exchange/daemon.py.source"
+        },
+        {
+          "path": "camera-access/src/aos_vision_exchange/transport.py",
+          "status": " M",
+          "mode": "100644",
+          "bytes": 4976,
+          "sha256": "bf624ebe04e843b27c48726da5edcbdb086997f3543c842f999a1a6ae4448398",
+          "archivePath": "inventory/snapshots/pi-jetson-worktrees-20261128/vision-camera-platform-36be971e/files/camera-access/src/aos_vision_exchange/transport.py.source"
+        },
+        {
+          "path": "tests/test_vision_exchange_server.py",
+          "status": "??",
+          "mode": "100644",
+          "bytes": 20305,
+          "sha256": "cd61008a9d27f1a0304a3405c988d6b3cdfe6591ee61d3adafc894851c7a68c4",
+          "archivePath": "inventory/snapshots/pi-jetson-worktrees-20261128/vision-camera-platform-36be971e/files/tests/test_vision_exchange_server.py.source"
+        }
+      ],
+      "restoredTree": "291cb27a5ead4c59ab722d38611eb75ba184b2ec"
+    }
+  ]
+}
