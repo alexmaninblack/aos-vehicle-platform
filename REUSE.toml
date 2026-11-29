@@ -13,6 +13,12 @@ SPDX-FileCopyrightText = "2026 maninblack"
 SPDX-License-Identifier = "Apache-2.0"
 
 [[annotations]]
+path = "contracts/camera-access/jetson-native-profile.json"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 EPAM Systems, Inc."
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
 path = [
     "DEPENDENCIES.json",
     "contracts/vehicle-telemetry-profile/contract.schema.json",
