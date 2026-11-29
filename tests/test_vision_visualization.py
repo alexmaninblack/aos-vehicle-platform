@@ -11,7 +11,7 @@ for name in ('camera-access/src','camera-access/shared'):sys.path.insert(0,str(R
 from aos_vision_exchange import visualization as v
 from aos_vision_exchange.core import Exchange
 from vision_common import protocol as p
-from test_vision_exchange import uid,raw,calibrated_profile
+from test_vision_exchange import uid,raw,frame,calibrated_profile
 
 
 def fixture():
@@ -84,6 +84,38 @@ class VisualizationTests(unittest.TestCase):
             self.assertEqual(header['state'],'ACCEPTED')
         self.assertEqual(len(posted),1);self.assertEqual(posted[0]['assessment'],a)
         self.assertEqual(posted[0]['visualization'],v.project(r,a,c));self.assertEqual(broker.interpreted,a)
+
+    def test_superseded_pair_uses_its_own_detections_in_a_valid_plan(self):
+        first, result, capture_context = fixture()
+        result['lead'].update(valid=True, present=False)
+        result['plan'].update(valid=True, accelerationMps2=0., steeringRadians=[0.])
+        newer = copy.deepcopy(first)
+        newer['producer']['sequence'] = 2
+        newer['frames'] = [frame(3), frame(4)]
+        newer['models']['autospeed']['detections'][0]['box'] = [60., 70., 80., 90.]
+        posted = []
+
+        def context(source, epoch, n):
+            wire = copy.deepcopy(capture_context)
+            wire.update(kind='gateway-context', frame=frame(n))
+            del wire['binding']['componentEpoch']
+            return wire
+
+        broker = Exchange(uid(2), uid(1), context, lambda value: posted.append(value) is None,
+                          clock=lambda: 1., epoch=uid(8), native_display=True)
+
+        def publish(role, value):
+            request = dict(schemaVersion=1, operation='publish', exchangeEpoch=uid(8),
+                           payloadBytes=len(p.dumps(value)))
+            return broker.request(role, request, value)[0]
+
+        self.assertEqual(publish('perception-publish', first)['state'], 'ACCEPTED')
+        broker.request('perception-read', dict(schemaVersion=1, operation='latest',
+                       exchangeEpoch=uid(8), afterEpoch=None, afterSequence=0))
+        self.assertEqual(publish('perception-publish', newer)['state'], 'ACCEPTED')
+        self.assertEqual(publish('assessment-publish', result)['state'], 'ACCEPTED')
+        self.assertEqual(posted, [v.envelope(result, v.project(first, result, capture_context))])
+        self.assertEqual(broker.raw, newer)
 
 
 if __name__=='__main__':unittest.main()

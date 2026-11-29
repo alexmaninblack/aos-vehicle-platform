@@ -25,6 +25,18 @@ def raw(n=2,seq=1):
             autosteer=dict(valid=False,xp=None,confidence=None),autospeed=dict(valid=False,detections=None)),timingsMs=dict(total=1.))
 
 
+def assessment(source, sequence=1):
+    return dict(schemaVersion=1, kind='assessment', binding=copy.deepcopy(source['binding']),
+                frames=copy.deepcopy(source['frames']),
+                producer=dict(epoch=uid(5), sequence=sequence, serviceVersion='0.1.0'),
+                input=dict(source['producer'], modelProfile=p.MODEL_PROFILE,
+                           preprocessingProfile=p.PREPROCESSING_PROFILE),
+                state='WARMING', reason='FIRST_INPUT', deltaSimulationNs=None,
+                lead=dict(valid=False, present=None, distanceMetres=None, relativeSpeedMps=None, distanceStddevMetres=None),
+                path=dict(valid=False, points=None, crossTrackMetres=None, yawRadians=None, curvaturePerMetre=None),
+                plan=dict(valid=False, accelerationMps2=None, steeringRadians=None), timingsMs=dict(total=1.))
+
+
 def calibrated_profile():
     value=dict(schemaVersion=1,profile=p.PREPROCESSING_PROFILE,scope='PLANAR_REFERENCE_ONLY',
         camera=dict(width=1280,height=720,horizontalFovDegrees=50.,mountTranslationMetres=[1.6,0.,1.5],mountRotationDegrees=[0.,0.,0.]),
@@ -48,7 +60,8 @@ class ExchangeTests(unittest.TestCase):
     def send(self,kind,value):
         return self.broker.request(kind+'-publish',dict(schemaVersion=1,operation='publish',exchangeEpoch=uid(8),payloadBytes=len(p.dumps(value))),value)
     def latest(self,**extra):
-        return self.broker.request('perception-read',dict(schemaVersion=1,operation='latest',exchangeEpoch=uid(8),afterEpoch=None,afterSequence=0,**extra))
+        request=dict(schemaVersion=1,operation='latest',exchangeEpoch=uid(8),afterEpoch=None,afterSequence=0)
+        return self.broker.request('perception-read',dict(request,**extra))
 
     def test_latest_replace_not_fifo_and_expire_does_not_retimestamp_duplicate(self):
         first=raw();self.send('perception',first);self.assertEqual(self.latest()[1],first)
@@ -130,15 +143,63 @@ class ExchangeTests(unittest.TestCase):
 
     def test_assessment_exact_input_and_one_gateway_post(self):
         source=raw();self.send('perception',source)
-        result=dict(schemaVersion=1,kind='assessment',binding=binding(),frames=source['frames'],producer=dict(epoch=uid(5),sequence=1,serviceVersion='0.1.0'),
-            input=dict(source['producer'],modelProfile=p.MODEL_PROFILE,preprocessingProfile=p.PREPROCESSING_PROFILE),state='WARMING',reason='FIRST_INPUT',deltaSimulationNs=None,
-            lead=dict(valid=False,present=None,distanceMetres=None,relativeSpeedMps=None,distanceStddevMetres=None),
-            path=dict(valid=False,points=None,crossTrackMetres=None,yawRadians=None,curvaturePerMetre=None),
-            plan=dict(valid=False,accelerationMps2=None,steeringRadians=None),timingsMs=dict(total=1.))
+        result=assessment(source)
         bad=copy.deepcopy(result);bad['input']['sequence']=8
         with self.assertRaises(p.Invalid):self.send('assessment',bad)
         self.send('assessment',result);self.send('assessment',result);self.assertEqual(len(self.posts),1)
         self.now+=1.1;self.broker.expire();self.assertIsNone(self.broker.interpreted)
+
+    def test_assessment_accepts_delivered_pair_at_original_deadline_after_replacement(self):
+        first, next_result = raw(), raw(4,2)
+        self.send('perception',first)
+        self.assertEqual(self.latest()[1],first)
+        self.now=1.8
+        self.send('perception',next_result)
+        self.assertEqual(self.latest(afterEpoch=uid(4),afterSequence=2)[0]['state'],'UNCHANGED')
+        bad=assessment(first)
+        bad['input']['sequence']=2
+        with self.assertRaisesRegex(p.Invalid,'ASSESSMENT_INPUT_MISMATCH'):
+            self.send('assessment',bad)
+        self.now=2.
+        result=assessment(first)
+        self.assertEqual(self.send('assessment',result)[0]['reason'],'CURRENT')
+        self.assertEqual(self.broker.raw,next_result)
+        self.assertEqual(self.posts,[result])
+        self.assertIsNone(self.broker.delivered_input)
+        self.now=2.5
+        self.assertEqual(self.send('assessment',result)[0]['reason'],'IDEMPOTENT')
+        self.assertEqual(self.posts,[result])
+
+    def test_delivery_does_not_refresh_expiry_or_retain_unread_pairs(self):
+        first, next_result = raw(), raw(4,2)
+        self.send('perception',first)
+        self.now=1.9
+        self.assertEqual(self.latest()[1],first)
+        self.send('perception',next_result)
+        self.now=2.001
+        with self.assertRaisesRegex(p.Invalid,'ASSESSMENT_INPUT_UNAVAILABLE'):
+            self.send('assessment',assessment(first))
+        self.assertIsNone(self.broker.delivered_input)
+        self.send('perception',raw(6,3))
+        with self.assertRaisesRegex(p.Invalid,'ASSESSMENT_INPUT_UNAVAILABLE'):
+            self.send('assessment',assessment(next_result))
+        self.assertEqual(self.posts,[])
+
+    def test_new_delivery_and_stream_reset_release_previous_input(self):
+        first=raw()
+        self.send('perception',first)
+        self.latest()
+        next_result=raw(4,2)
+        self.send('perception',next_result)
+        self.assertEqual(self.latest()[1],next_result)
+        with self.assertRaisesRegex(p.Invalid,'ASSESSMENT_INPUT_UNAVAILABLE'):
+            self.send('assessment',assessment(first))
+        new_stream=raw(6,1)
+        new_stream['producer']['epoch']=uid(12)
+        self.send('perception',new_stream)
+        self.assertIsNone(self.broker.delivered_input)
+        with self.assertRaisesRegex(p.Invalid,'ASSESSMENT_INPUT_UNAVAILABLE'):
+            self.send('assessment',assessment(next_result))
 
 
 if __name__=='__main__':unittest.main()

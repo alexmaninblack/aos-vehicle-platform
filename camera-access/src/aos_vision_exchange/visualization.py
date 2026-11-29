@@ -43,6 +43,25 @@ def project(raw,assessment,context):
         and raw['frames'][-1]==context['frame'],'DISPLAY_CAPTURE_MISMATCH')
     p.require(assessment['input']==dict(raw['producer'],modelProfile=raw['modelProfile'],preprocessingProfile=raw['preprocessingProfile']),
         'DISPLAY_PRODUCER_MISMATCH')
+    return project_assessment(assessment,context,project_detections(raw['models']['autospeed']))
+
+
+def project_detections(autospeed):
+    """Keep only the bounded display projection from a validated raw result."""
+    result=dict(detectionsValid=autospeed['valid'],detections=[])
+    if autospeed['valid']:
+        for row in autospeed['detections']:
+            a,b,c,d=row['box'];box=[max(0.,min(1280.,a*1.25)),max(0.,min(720.,b*1.25+80)),
+                max(0.,min(1280.,c*1.25)),max(0.,min(720.,d*1.25+80))]
+            if box[0]<box[2] and box[1]<box[3]:result['detections'].append(dict(box=box,score=row['score'],classId=row['classId']))
+    return result
+
+
+def project_assessment(assessment,context,detections):
+    """Complete the display projection with the matching interpreted result."""
+    p.assessment(assessment);p.context(context)
+    p.require(assessment['binding']==context['binding'] and assessment['frames'][-1]==context['frame'],
+        'DISPLAY_CAPTURE_MISMATCH')
     result=empty()
     if assessment['state']!='AVAILABLE' or not context['calibration']['available']:return result
     if assessment['path']['valid']:
@@ -53,12 +72,7 @@ def project(raw,assessment,context):
             x=value[0]/value[2]*1.25;y=value[1]/value[2]*1.25+80
             if math.isfinite(x) and math.isfinite(y) and 0<=x<=1280 and 0<=y<=720:result['path'].append([x,y])
         result['pathValid']=bool(result['path'])
-    if raw['models']['autospeed']['valid']:
-        result['detectionsValid']=True
-        for row in raw['models']['autospeed']['detections']:
-            a,b,c,d=row['box'];box=[max(0.,min(1280.,a*1.25)),max(0.,min(720.,b*1.25+80)),
-                max(0.,min(1280.,c*1.25)),max(0.,min(720.,d*1.25+80))]
-            if box[0]<box[2] and box[1]<box[3]:result['detections'].append(dict(box=box,score=row['score'],classId=row['classId']))
+    result.update(detections)
     return validate(result)
 
 

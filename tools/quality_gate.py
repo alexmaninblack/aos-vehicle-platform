@@ -60,7 +60,10 @@ def tracked_files() -> list[Path]:
 
 def check_spdx(files: list[Path]) -> list[str]:
     errors: list[str] = []
-    copyright_tag = "SPDX-FileCopyright" + "Text: 2026 maninblack"
+    copyright_tags = (
+        "SPDX-FileCopyright" + "Text: 2026 maninblack",
+        "SPDX-FileCopyright" + "Text: 2026 EPAM Systems, Inc.",
+    )
     license_tag = "SPDX-License-" + "Identifier: Apache-2.0"
     for path in files:
         relative = path.relative_to(ROOT).as_posix()
@@ -82,7 +85,7 @@ def check_spdx(files: list[Path]) -> list[str]:
             )
             if (
                 resource_names == STRUCTURED_RESOURCE_NAMES[relative]
-                and copyright_tag in owner
+                and any(tag in owner for tag in copyright_tags)
                 and license_tag in owner
             ):
                 continue
@@ -96,7 +99,7 @@ def check_spdx(files: list[Path]) -> list[str]:
         sidecar = path.with_name(path.name + ".license")
         if path.suffix == ".patch" and sidecar.is_file():
             text += "\n" + sidecar.read_text(encoding="utf-8")
-        if copyright_tag not in text:
+        if not any(tag in text for tag in copyright_tags):
             errors.append(f"{relative}: missing approved SPDX copyright")
         expected_license = ("SPDX-License-" + "Identifier: MIT"
                             if relative == MIT_SOURCE else license_tag)

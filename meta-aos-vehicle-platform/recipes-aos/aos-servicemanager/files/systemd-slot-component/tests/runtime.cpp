@@ -649,6 +649,30 @@ TEST_F(SystemdSlotComponentRuntimeTest, DefaultVdpPayloadIdentityIsUnchanged) {
   EXPECT_TRUE(ParseConfig(config, parsed).Is(ErrorEnum::eInvalidArgument));
 }
 
+TEST_F(SystemdSlotComponentRuntimeTest, JetsonCameraKeepsItsExactPhysicalTarget) {
+  auto config = CreateConfig();
+  config.mType = "jetson-orin-nano-secondary-camera-access";
+  config.mConfig->set("componentProfile", "camera-access-v1");
+  config.mConfig->set("workingDir", "/var/aos/workdirs/sm/runtimes/systemd-slot-camera-access");
+  config.mConfig->set("unit", "aos-camera-access.service");
+  config.mConfig->set("healthAdapter", "/usr/libexec/aos-camera-access-health");
+  SystemdSlotComponentConfig parsed;
+  // A VM address must never be accepted for the physical-node profile.
+  EXPECT_TRUE(ParseConfig(config, parsed).Is(ErrorEnum::eInvalidArgument));
+  config.mConfig->set("vehicleStateEndpoint", "wss://192.168.247.1:6443");
+  ASSERT_TRUE(ParseConfig(config, parsed).IsNone());
+  EXPECT_EQ(parsed.mComponentName, "camera-access");
+  EXPECT_EQ(parsed.mSafeStopReadTimeoutMilliseconds, 250U);
+  config.mConfig->set("vehicleStateEndpoint", "wss://192.168.247.2:6443");
+  EXPECT_TRUE(ParseConfig(config, parsed).Is(ErrorEnum::eInvalidArgument));
+  config.mConfig->set("vehicleStateEndpoint", "wss://192.168.247.1:6443");
+  config.mConfig->set("componentProfile", "vehicle-data-provider-v1");
+  EXPECT_TRUE(ParseConfig(config, parsed).Is(ErrorEnum::eInvalidArgument));
+  config.mConfig->set("componentProfile", "camera-access-v1");
+  config.mConfig->set("workingDir", "/var/aos/workdirs/sm/runtimes/systemd-slot-component");
+  EXPECT_TRUE(ParseConfig(config, parsed).Is(ErrorEnum::eInvalidArgument));
+}
+
 TEST_F(SystemdSlotComponentRuntimeTest, AcceptsOnlyExplicitDemoFreshnessProfile) {
   auto config = CreateConfig();
   SystemdSlotComponentConfig parsed;
