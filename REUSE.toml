@@ -21,6 +21,12 @@ SPDX-License-Identifier = "Apache-2.0"
 [[annotations]]
 path = [
     "DEPENDENCIES.json",
+    "camera-access/config/camera.json",
+    "contracts/camera-access/native-profile.json",
+    "contracts/camera-access/native-services-profile.json",
+    "contracts/camera-access/profile.json",
+    "contracts/camera-access/store.v1.json",
+    "contracts/camera-access/vision-exchange-source.json",
     "contracts/vehicle-telemetry-profile/contract.schema.json",
     "contracts/vehicle-telemetry-profile/v0.1/profile.json",
     "contracts/vehicle-telemetry-profile/v0.1.1/profile.json",

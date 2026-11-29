@@ -19,8 +19,10 @@ class CopyrightTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             source = root / 'source.py'
-            source.write_text(f'# SPDX-FileCopyrightText: 2026 {owner}\n'
-                              f'# SPDX-License-Identifier: {license_name}\n')
+            copyright_tag = 'SPDX-FileCopyright' + 'Text'
+            license_tag = 'SPDX-License-' + 'Identifier'
+            source.write_text(f'# {copyright_tag}: 2026 {owner}\n'
+                              f'# {license_tag}: {license_name}\n')
             with patch.object(GATE, 'ROOT', root):
                 return GATE.check_spdx([source])
 

@@ -24,7 +24,7 @@ def main():
     files=[]
     for name in ('__init__.py','protocol.py','ipc.py'):
         raw=subprocess.check_output(['git','-C',str(a.source),'show',a.revision+':common/vision_common/'+name])
-        assert b'SPDX-License-Identifier: Apache-2.0' in raw
+        assert b'SPDX-License-' + b'Identifier: Apache-2.0' in raw
         path=target/name;path.write_bytes(raw);files.append(dict(path=str(path.relative_to(root)),sha256=hashlib.sha256(raw).hexdigest()))
     value={'$comment':'SPDX-FileCopyrightText: 2026 maninblack; SPDX-License-Identifier: Apache-2.0',
         'schemaVersion':1,'repository':'https://github.com/alexmaninblack/vision-pilot-services','revision':a.revision,
