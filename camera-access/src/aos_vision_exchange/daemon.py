@@ -14,7 +14,7 @@ import time
 from vision_common import ipc,protocol as p
 from aos_camera_access.ingress_main import credential_access,acl
 from aos_camera_access.ingress import tls_context
-from .core import Exchange,ROLES
+from .core import Exchange,ROLES,deadline_lock
 from .transport import Gateway
 
 ROOT=Path('/run/aos-vision-exchange')
@@ -61,6 +61,17 @@ class Server:
     def __init__(self,exchange,gateway,uid):
         self.exchange=exchange;self.gateway=gateway;self.uid=uid;self.stop=threading.Event();self.lock=threading.Lock()
 
+    def dispatch(self,role,request,value,deadline):
+        operation=request['operation']
+        if operation=='latest':  # Valid only on perception-read.
+            return self.exchange.request(role,request,deadline=deadline)
+        self.gateway.deadline=deadline
+        try:
+            if role=='perception-publish' and operation=='status' and ('binding' in request or 'frames' in request):
+                return self.exchange.calibration_status(role,request,self.lock,deadline)
+            with deadline_lock(self.lock,deadline):return self.exchange.request(role,request,value)
+        finally:self.gateway.deadline=None
+
     def serve(self,listener,role):
         while not self.stop.is_set():
             try:connection,_=listener.accept()
@@ -76,11 +87,7 @@ class Server:
                     p.require(type(request) is dict and request.get('operation') in ROLES[role],'RESOURCE_OPERATION_DENIED')
                     if request['operation']=='publish':
                         p.integer(request.get('payloadBytes'),1,p.MAX_RESULT);value=ipc.receive(connection,deadline,p.MAX_RESULT)
-                    p.require(self.lock.acquire(timeout=max(0,deadline-time.monotonic())),'EXCHANGE_DEADLINE')
-                    try:
-                        p.require(deadline>time.monotonic(),'EXCHANGE_DEADLINE');self.gateway.deadline=deadline
-                        header,body=self.exchange.request(role,request,value)
-                    finally:self.gateway.deadline=None;self.lock.release()
+                    header,body=self.dispatch(role,request,value,deadline)
                     ipc.send(connection,header,deadline,p.MAX_REQUEST)
                     if body is not None:ipc.send(connection,body,deadline,p.MAX_RESULT if role=='perception-read' else p.MAX_REQUEST)
                 except (p.Invalid,OSError,ValueError,KeyError,TypeError):

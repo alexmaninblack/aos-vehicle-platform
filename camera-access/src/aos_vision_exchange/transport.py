@@ -2,22 +2,40 @@
 # SPDX-License-Identifier: Apache-2.0
 """Fixed selected Source HTTPS adapter, no URL, proxy, redirect or control API."""
 import socket
+import threading
 import time
 from vision_common import protocol as p
+from .core import deadline_lock
 
 
 class Gateway:
-    def __init__(self,tls):self.tls=tls;self.deadline=None
+    def __init__(self,tls):
+        self.tls=tls;self._request=threading.local();self._get_lock=threading.Lock()
+
+    @property
+    def deadline(self):return getattr(self._request,'deadline',None)
+
+    @deadline.setter
+    def deadline(self,value):self._request.deadline=value
 
     def exchange(self,method,path,value=None):
-        end=self.deadline or time.monotonic()+2
-        def timeout(connection):
-            left=end-time.monotonic();p.require(left>0,'GATEWAY_DEADLINE');connection.settimeout(left)
-        p.require(end>time.monotonic(),'GATEWAY_DEADLINE')
+        end=self.deadline
+        if end is None:end=time.monotonic()+2
+        # A detached calibration and an ordinary context miss can both need
+        # GET. Wait only on that lane, with the original request budget.
+        if method=='GET':
+            with deadline_lock(self._get_lock,end,'GATEWAY_DEADLINE'):return self._exchange(end,method,path,value)
+        return self._exchange(end,method,path,value)
+
+    def _exchange(self,end,method,path,value):
+        def remaining():
+            left=end-time.monotonic();p.require(left>0,'GATEWAY_DEADLINE');return left
+        def timeout(connection):connection.settimeout(remaining())
+        remaining()
         body=b'' if value is None else p.dumps(value)
         request=(method+' '+path+' HTTP/1.1\r\nHost: 127.0.0.1:6443\r\nConnection: close\r\n'
             +('Content-Type: application/json\r\nContent-Length: '+str(len(body))+'\r\n' if body else '')+'\r\n').encode('ascii')+body
-        with socket.create_connection(('10.0.0.1',6443),timeout=end-time.monotonic()) as tcp:
+        with socket.create_connection(('10.0.0.1',6443),timeout=remaining()) as tcp:
             timeout(tcp)
             with self.tls.wrap_socket(tcp,server_hostname='127.0.0.1') as connection:
                 timeout(connection);connection.sendall(request);pending=bytearray()
@@ -40,7 +58,8 @@ class Gateway:
                 size=p.integer(int(length),1,p.MAX_REQUEST);raw=bytearray()
                 while len(raw)<size:
                     timeout(connection);part=connection.recv(size-len(raw));p.require(bool(part),'GATEWAY_TRUNCATED');raw.extend(part)
-                timeout(connection);return int(status[1]),p.loads(bytes(raw),p.MAX_REQUEST)
+                result=p.loads(bytes(raw),p.MAX_REQUEST)
+                remaining();return int(status[1]),result
 
     def context(self,source,epoch,frame):
         p.identity(source);p.identity(epoch);p.integer(frame)
@@ -58,4 +77,6 @@ class Gateway:
         status,result=self.exchange('POST','/vision/v1/results',value)
         p.fields(result,('schemaVersion','state','reason'))
         p.require(type(result['schemaVersion']) is int and result['schemaVersion']==1 and result['state']=='ACCEPTED'
-            and result['reason'] in ('CURRENT','IDEMPOTENT') and status in (200,202),'GATEWAY_RESULT_REJECTED');return True
+            and result['reason'] in ('CURRENT','IDEMPOTENT') and status in (200,202),'GATEWAY_RESULT_REJECTED')
+        end=self.deadline;p.require(end is None or time.monotonic()<end,'GATEWAY_DEADLINE')
+        return True
