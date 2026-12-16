@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: 2026 maninblack
+# SPDX-License-Identifier: Apache-2.0
+
+[Unit]
+Description=Check the fixed OEM KUKSA credential hourly
+PartOf=aos-kuksa-substrate.target
+
+[Timer]
+OnActiveSec=5min
+OnCalendar=hourly
+AccuracySec=1min
+
+[Install]
+WantedBy=aos-kuksa-substrate.target

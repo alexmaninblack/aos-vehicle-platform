@@ -12,6 +12,7 @@
 namespace aos::kac::provider {
 
 inline constexpr std::int64_t kLifetimeSeconds = 604800;
+inline constexpr std::int64_t kRenewalWindowSeconds = 86400;
 inline constexpr std::int64_t kMaximumFutureSeconds = 5;
 inline constexpr std::size_t kMaximumJwtBytes = 16U * 1024U;
 

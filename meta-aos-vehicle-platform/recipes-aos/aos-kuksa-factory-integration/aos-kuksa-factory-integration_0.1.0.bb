@@ -14,6 +14,10 @@ SRC_URI = " \
     file://src;subdir=source \
     file://tests;subdir=source \
     file://aos-kuksa-substrate.target \
+    file://aos-kuksa-provider-renew \
+    file://aos-kuksa-provider-renew.service \
+    file://aos-kuksa-provider-renew.timer \
+    file://aos-kuksa-provider-credential-check.service \
     file://aos-kuksa-provision-reset.service \
     file://aos-kuksa-tls-prepare.service \
     file://aos-kuksa-runtime-cleanup.service \
@@ -37,7 +41,11 @@ SYSTEMD_AUTO_ENABLE:${PN} = "enable"
 
 do_install:append() {
     install -d ${D}${systemd_system_unitdir}
+    install -d ${D}${libexecdir}
+    install -m 0755 ${WORKDIR}/aos-kuksa-provider-renew ${D}${libexecdir}/
     for unit in aos-kuksa-substrate.target aos-kuksa-provision-reset.service \
+        aos-kuksa-provider-renew.service aos-kuksa-provider-renew.timer \
+        aos-kuksa-provider-credential-check.service \
         aos-kuksa-tls-prepare.service aos-kuksa-runtime-cleanup.service; do
         install -m 0644 ${WORKDIR}/${unit} ${D}${systemd_system_unitdir}/${unit}
     done
@@ -53,6 +61,10 @@ do_install:append() {
 FILES:${PN} = " \
     ${libexecdir}/aos-kuksa-runtime-cleanup \
     ${libexecdir}/aos-kuksa-tls-prepare \
+    ${libexecdir}/aos-kuksa-provider-renew \
+    ${systemd_system_unitdir}/aos-kuksa-provider-renew.service \
+    ${systemd_system_unitdir}/aos-kuksa-provider-renew.timer \
+    ${systemd_system_unitdir}/aos-kuksa-provider-credential-check.service \
     ${systemd_system_unitdir}/aos-kuksa-substrate.target \
     ${systemd_system_unitdir}/aos-kuksa-provision-reset.service \
     ${systemd_system_unitdir}/aos-kuksa-tls-prepare.service \

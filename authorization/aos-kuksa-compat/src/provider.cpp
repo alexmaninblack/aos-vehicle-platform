@@ -13,7 +13,9 @@
 #include <charconv>
 #include <cstring>
 #include <cstdio>
+#include <limits>
 #include <sstream>
+#include <utility>
 
 namespace aos::kac::provider {
 namespace {
@@ -21,6 +23,10 @@ namespace {
 constexpr std::string_view kDirectory = "/var/lib/aos-kuksa-provider";
 constexpr std::string_view kDestination = "kuksa-token";
 constexpr std::string_view kTemporary = ".kuksa-token.tmp";
+
+bool Issuable(std::int64_t now) {
+  return now >= 0 && now <= std::numeric_limits<std::int64_t>::max() - kLifetimeSeconds;
+}
 
 std::optional<std::vector<std::uint8_t>> Decode(std::string_view input) {
   if (input.empty() || input.find('=') != std::string_view::npos) return std::nullopt;
@@ -96,7 +102,7 @@ std::string Payload(std::int64_t issued_at) {
 }
 
 std::optional<std::string> CreateToken(std::int64_t issued_at, Signer& signer) {
-  if (!signer.Ready() || issued_at < 0) return std::nullopt;
+  if (!signer.Ready() || !Issuable(issued_at)) return std::nullopt;
   const std::string signing_input = Base64Url(kHeader) + "." + Base64Url(Payload(issued_at));
   auto signature = signer.Sign(signing_input);
   if (!signature || signature->size() != 256U) return std::nullopt;
@@ -106,32 +112,47 @@ std::optional<std::string> CreateToken(std::int64_t issued_at, Signer& signer) {
   return token;
 }
 
-bool ValidateToken(std::string_view token, std::int64_t now, const Signer& signer) {
-  if (!signer.Ready() || token.empty() || token.size() > kMaximumJwtBytes || now < 0) {
-    return false;
+namespace {
+
+std::optional<std::pair<std::int64_t, std::int64_t>> VerifiedTimes(
+    std::string_view token, const Signer& signer) {
+  if (!signer.Ready() || token.empty() || token.size() > kMaximumJwtBytes) {
+    return std::nullopt;
   }
   const auto first = token.find('.');
   const auto second = first == std::string_view::npos ? first : token.find('.', first + 1U);
   if (first == std::string_view::npos || second == std::string_view::npos ||
-      token.find('.', second + 1U) != std::string_view::npos) return false;
+      token.find('.', second + 1U) != std::string_view::npos) return std::nullopt;
   const auto header = Decode(token.substr(0, first));
   const auto payload = Decode(token.substr(first + 1U, second - first - 1U));
   const auto signature = Decode(token.substr(second + 1U));
-  if (!header || !payload || !signature || signature->size() != 256U) return false;
+  if (!header || !payload || !signature || signature->size() != 256U) return std::nullopt;
   if (std::string_view(reinterpret_cast<const char*>(header->data()), header->size()) != kHeader) {
-    return false;
+    return std::nullopt;
   }
   const std::string_view payload_text(reinterpret_cast<const char*>(payload->data()), payload->size());
   auto times = ParseExactPayload(payload_text);
-  if (!times) return false;
+  if (!times) return std::nullopt;
   const auto [issued, expires] = *times;
-  if (issued < 0 || issued > now + kMaximumFutureSeconds ||
-      expires != issued + kLifetimeSeconds || expires <= now) return false;
-  return signer.Verify(token.substr(0, second), *signature);
+  if (!Issuable(issued) || expires != issued + kLifetimeSeconds ||
+      !signer.Verify(token.substr(0, second), *signature)) return std::nullopt;
+  return times;
+}
+
+bool NotFuture(std::int64_t issued, std::int64_t now) {
+  return issued <= now || issued - now <= kMaximumFutureSeconds;
+}
+
+}  // namespace
+
+bool ValidateToken(std::string_view token, std::int64_t now, const Signer& signer) {
+  if (now < 0) return false;
+  const auto times = VerifiedTimes(token, signer);
+  return times && NotFuture(times->first, now) && times->second > now;
 }
 
 Result Prepare(std::int64_t now, Signer& signer, Store& store) {
-  if (!signer.Ready() || now < 0) {
+  if (!signer.Ready() || !Issuable(now)) {
     std::fputs("provider-prepare: stage=signer-unavailable\n", stderr);
     return Result::kUnavailable;
   }
@@ -144,23 +165,9 @@ Result Prepare(std::int64_t now, Signer& signer, Store& store) {
     if (!existing->regular || !existing->root_owned || existing->mode != 0600U) {
       return Result::kRejected;
     }
-    if (ValidateToken(existing->bytes, now, signer)) return Result::kReused;
-    // Only an exact signed expired token may be replaced.  Testing one second
-    // before its issue time distinguishes expiry from every malformed token.
-    bool exact_expired = false;
-    const auto first = existing->bytes.find('.');
-    const auto second = first == std::string::npos ? first : existing->bytes.find('.', first + 1U);
-    if (first != std::string::npos && second != std::string::npos) {
-      auto decoded = Decode(std::string_view(existing->bytes).substr(first + 1U, second - first - 1U));
-      if (decoded) {
-        auto times = ParseExactPayload(std::string_view(
-            reinterpret_cast<const char*>(decoded->data()), decoded->size()));
-        if (times && times->second <= now && times->first >= 0) {
-          exact_expired = ValidateToken(existing->bytes, times->first, signer);
-        }
-      }
-    }
-    if (!exact_expired) return Result::kRejected;
+    const auto times = VerifiedTimes(existing->bytes, signer);
+    if (!times || !NotFuture(times->first, now)) return Result::kRejected;
+    if (times->second - now > kRenewalWindowSeconds) return Result::kReused;
   }
   auto token = CreateToken(now, signer);
   if (!token) {

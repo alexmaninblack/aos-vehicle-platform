@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: 2026 maninblack
+# SPDX-License-Identifier: Apache-2.0
+
+[Unit]
+Description=Renew the fixed OEM KUKSA credential and refresh VDP if needed
+Requisite=aos-kuksa-substrate.target
+After=aos-kuksa-substrate.target aos-kuksa-provider-prepare.service
+PartOf=aos-kuksa-substrate.target
+ConditionPathExists=/var/aos/.provisionstate
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /usr/libexec/aos-kuksa-provider-renew
+TimeoutStartSec=90s
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+RestrictSUIDSGID=yes
+LockPersonality=yes
+TasksMax=8

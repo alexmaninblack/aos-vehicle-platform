@@ -5,6 +5,7 @@
 Description=Aos KUKSA authenticated substrate
 Wants=aos-kuksa-tls-prepare.service aos-kuksa-verifier-prepare.service kuksa-databroker.service aos-kuksa-provider-prepare.service aos-kuksa-auth-compat.service
 After=aos-iam.service
+Wants=aos-kuksa-provider-renew.timer
 
 [Install]
 WantedBy=aos.target
