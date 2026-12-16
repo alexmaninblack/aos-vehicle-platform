@@ -78,6 +78,7 @@ migration.
 The temporary deployable also contains a separate networkless Provider
 preparer, but this is not a protocol extension. It accepts no caller input and
 creates only the fixed `aos-vdp` seven-day token with the frozen 27-entry
-scope. The Service daemon and Provider process share neither API nor runtime
-state. Both temporary paths are removed together only after native AosCore has
-qualified replacements.
+scope. The hourly Factory timer reruns the same preparer; it changes neither
+the claim profile nor the Provider's authority. The Service daemon and
+Provider process share neither API nor runtime state. Both temporary paths
+are removed together only after native AosCore has qualified replacements.

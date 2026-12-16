@@ -45,12 +45,20 @@ The trusted OEM Provider is a separate Platform integration. It receives no
 authority from the Service daemon/API. The package-local Provider one-shot
 accepts no caller input and prepares exactly one `aos-vdp` RS256 JWT: array
 audience `kuksa.val`, seven-day lifetime and the frozen 27-entry exact-path
-scope. A valid existing root-owned mode-`0600` token is reused; only a missing
-or correctly signed expired token is atomically replaced. There is no Provider
-socket, IAM/Cloud call, renewal daemon, wildcard, `create` or `actuate` scope.
+scope. A valid existing root-owned mode-`0600` token is reused until its final
+24 hours. A missing token or an authentic token inside that renewal window
+(including an expired one) is atomically replaced. Invalid existing tokens
+are rejected. There is no Provider socket, IAM/Cloud call, renewal daemon,
+wildcard, `create` or `actuate` scope.
 The source token is root-owned mode `0600` under the root-only
 `/var/lib/aos-kuksa-provider` state directory. VDP receives only a private
 systemd credential snapshot and has no access to that source directory.
+On a provisioned system an hourly, networkless systemd job starts the same
+finite signing unit. If an active VDP still holds the previous credential,
+the job refreshes only that VDP service and checks its new snapshot. It leaves
+an inactive VDP stopped and does not restart the broker.
+A finite networkless comparer asks PID 1 to project only the VDP credential
+into its private credential directory, then returns equality by exit status.
 
 The source generates only the pinned native IAM v6/common v2 C++ gRPC stubs
 at build time. Runtime requests use fixed TLS loopback `127.0.0.1:8090`, Aos

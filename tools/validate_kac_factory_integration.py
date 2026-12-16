@@ -65,6 +65,10 @@ def validate() -> None:
         FACTORY / "tests/factory_integration_tests.cpp",
         RECIPE,
         FILES / "aos-kuksa-substrate.target",
+        FILES / "aos-kuksa-provider-renew",
+        FILES / "aos-kuksa-provider-renew.service",
+        FILES / "aos-kuksa-provider-renew.timer",
+        FILES / "aos-kuksa-provider-credential-check.service",
         FILES / "aos-kuksa-provision-reset.service",
         FILES / "aos-kuksa-tls-prepare.service",
         FILES / "aos-kuksa-runtime-cleanup.service",
@@ -104,6 +108,10 @@ def validate() -> None:
     for executable in (
         "aos-kuksa-tls-prepare",
         "aos-kuksa-runtime-cleanup",
+        "aos-kuksa-provider-renew",
+        "aos-kuksa-provider-renew.service",
+        "aos-kuksa-provider-renew.timer",
+        "aos-kuksa-provider-credential-check.service",
     ):
         require(recipe, executable, "Factory recipe")
     forbid(recipe, "aos-kuksa-token-init", "Factory recipe")
@@ -167,6 +175,7 @@ def validate() -> None:
     require(tls_prepare, "RemainAfterExit=yes", "TLS prepare unit")
     require(tls_prepare, "ConditionPathExists=/var/aos/.provisionstate", "TLS prepare unit")
     require(substrate, "WantedBy=aos.target", "substrate target")
+    require(substrate, "Wants=aos-kuksa-provider-renew.timer", "substrate target")
     forbid(substrate, "aos-kuksa-runtime-cleanup.service", "ordinary reboot graph")
     for unit_path in FILES.rglob("*.service"):
         if unit_path.name != "aos-kuksa-runtime-cleanup.service":
@@ -202,7 +211,33 @@ def validate() -> None:
     ).read_text(encoding="utf-8")
     require(provider, "StateDirectory=aos-kuksa-provider", "Provider unit")
     require(provider, "StateDirectoryMode=0700", "Provider unit")
+    require(provider, "ExecStart=/usr/libexec/aos-kuksa-provider-prepare", "Provider unit")
+    require(provider, "RemainAfterExit=no", "Provider unit")
+    forbid(provider, "ExecReload=", "Provider unit")
     forbid(provider, "systemd-slot-component/credentials", "Provider unit")
+
+    renew = (FILES / "aos-kuksa-provider-renew.service").read_text(encoding="utf-8")
+    timer = (FILES / "aos-kuksa-provider-renew.timer").read_text(encoding="utf-8")
+    for expected in (
+        "Requisite=aos-kuksa-substrate.target",
+        "PartOf=aos-kuksa-substrate.target",
+        "ConditionPathExists=/var/aos/.provisionstate",
+        "ExecStart=/bin/sh /usr/libexec/aos-kuksa-provider-renew",
+        "CapabilityBoundingSet=\n", "NoNewPrivileges=yes", "ProtectSystem=strict",
+        "RestrictAddressFamilies=AF_UNIX", "IPAddressDeny=any",
+    ):
+        require(renew, expected, "Provider renewal unit")
+    require(timer, "OnCalendar=hourly", "Provider renewal timer")
+    require(timer, "PartOf=aos-kuksa-substrate.target", "Provider renewal timer")
+    check = (FILES / "aos-kuksa-provider-credential-check.service").read_text(encoding="utf-8")
+    for expected in (
+        "LoadCredential=vdp-loaded:/run/credentials/aos-vehicle-data-provider.service/kuksa-token",
+        "ExecStart=/usr/bin/cmp -s /var/lib/aos-kuksa-provider/kuksa-token %d/vdp-loaded",
+        "RemainAfterExit=yes",
+        "SuccessExitStatus=1", "CapabilityBoundingSet=\n", "NoNewPrivileges=yes",
+        "ProtectSystem=strict", "RestrictAddressFamilies=AF_UNIX", "IPAddressDeny=any",
+    ):
+        require(check, expected, "Provider credential comparison")
 
     verifier_unit = (AUTH_FILES / "aos-kuksa-verifier-prepare.service").read_text(
         encoding="utf-8"

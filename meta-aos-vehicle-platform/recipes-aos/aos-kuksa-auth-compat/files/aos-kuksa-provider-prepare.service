@@ -19,7 +19,9 @@ Group=root
 ExecStart=/usr/libexec/aos-kuksa-provider-prepare
 LoadCredential=kuksa-jwt-pin:/var/aos/iam/.kuksa-jwt-pin
 Environment=PKCS11_PROVIDER_MODULE=/usr/lib/softhsm/libsofthsm2.so
-RemainAfterExit=yes
+# Each start gets fresh systemd credentials. The one-shot exits on its own,
+# so the timer can start it again without propagating a stop to VDP.
+RemainAfterExit=no
 Restart=no
 TimeoutStartSec=15s
 UMask=0077

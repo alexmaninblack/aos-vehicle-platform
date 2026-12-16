@@ -1,0 +1,82 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 maninblack
+# SPDX-License-Identifier: Apache-2.0
+
+# systemd serializes this service. The signer owns the only token write path.
+set -eu
+issuer=aos-kuksa-provider-prepare.service
+provider=aos-vehicle-data-provider.service
+verifier=aos-kuksa-verifier-prepare.service
+bootstrap=aos-vehicle-data-provider-bootstrap.service
+tls=aos-kuksa-tls-prepare.service
+broker=kuksa-databroker.service
+comparer=aos-kuksa-provider-credential-check.service
+
+fail() {
+    printf 'provider-renew: %s\n' "$1" >&2
+    exit 1
+}
+
+main_pid() {
+    systemctl show "$provider" --property=MainPID --value
+}
+
+compare() {
+    status=2
+    # Keep the short comparison service loaded until its result is read.
+    # Stop it unconditionally to destroy its private credential snapshot.
+    if systemctl restart "$comparer" &&
+        [ "$(systemctl show "$comparer" --property=ConditionResult --value)" = yes ]; then
+        status=$(systemctl show "$comparer" --property=ExecMainStatus --value) || status=2
+    fi
+    systemctl stop "$comparer" || return 2
+    case "$status" in
+        0) return 0 ;;
+        1) return 1 ;;
+        *) return 2 ;;
+    esac
+}
+
+# Start the finite signer without stopping any running consumer. Do not pull
+# in prerequisite units that the platform owner has not already activated.
+systemctl --quiet is-active "$verifier" || fail verifier-inactive
+systemctl --quiet is-active "$bootstrap" || fail bootstrap-inactive
+systemctl start "$issuer" || fail issue-failed
+[ "$(systemctl show "$issuer" --property=ConditionResult --value)" = yes ] ||
+    fail issuer-skipped
+if ! systemctl --quiet is-active "$provider"; then
+    printf 'provider-renew: provider-inactive\n'
+    exit 0
+fi
+
+pid=$(main_pid) || fail pid-read
+case "$pid" in
+    ''|0|1|*[!0-9]*) fail provider-owner ;;
+esac
+if compare; then
+    [ "$(main_pid)" = "$pid" ] || fail provider-owner-changed
+    printf 'provider-renew: credential-current\n'
+    exit 0
+else
+    rc=$?
+    [ "$rc" -eq 1 ] || fail credential-read
+fi
+
+# Reloading the existing VDP requests unavailable data, not a credential
+# refresh. A narrowly scoped restart recreates its private LoadCredential
+# snapshot. try-restart leaves a VDP stopped by the slot owner stopped.
+systemctl --quiet is-active "$tls" || fail tls-inactive
+systemctl --quiet is-active "$broker" || fail broker-inactive
+[ "$(main_pid)" = "$pid" ] || fail provider-owner-changed
+systemctl try-restart "$provider" || fail provider-refresh-failed
+if ! systemctl --quiet is-active "$provider"; then
+    fail provider-inactive-after-refresh
+fi
+current=$(main_pid) || fail pid-read
+case "$current" in
+    ''|0|1|*[!0-9]*) fail provider-owner ;;
+esac
+[ "$current" != "$pid" ] || fail provider-owner-unchanged
+compare || fail refreshed-credential-not-loaded
+[ "$(main_pid)" = "$current" ] || fail provider-owner-changed
+printf 'provider-renew: credential-loaded\n'

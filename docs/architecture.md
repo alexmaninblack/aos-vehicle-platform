@@ -123,7 +123,9 @@ seven-day, exact-path RS256 JWT is prepared from the same per-Unit PKCS#11 trust
 root by the separate one-shot process and is consumed only through systemd
 credentials. Its persistent source is isolated in the root-owned mode-`0700`
 `/var/lib/aos-kuksa-provider` state directory, outside the VDP component store;
-VDP receives only systemd's private credential snapshot. There is no renewal
+VDP receives only systemd's private credential snapshot. An hourly systemd
+job renews an authentic token in its last 24 hours and refreshes only the
+active VDP service if its credential snapshot differs. There is no renewal
 daemon or exact in-session revocation claim; expiry is enforced at the next
 KUKSA authentication/reconnect.
 

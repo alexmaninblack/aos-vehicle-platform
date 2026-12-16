@@ -104,11 +104,18 @@ class KacFactoryIntegrationTests(unittest.TestCase):
     def test_bounded_factory_integration_passes(self) -> None:
         validate_kac_factory_integration.validate()
 
-    def test_no_timer_path_or_renewal_unit(self) -> None:
+    def test_only_fixed_provider_uses_a_renewal_timer(self) -> None:
         files = validate_kac_factory_integration.FILES
         names = {path.name for path in files.rglob("*") if path.is_file()}
-        self.assertFalse(any(name.endswith((".timer", ".path")) for name in names))
-        self.assertFalse(any("renew" in name for name in names))
+        self.assertEqual(
+            {name for name in names if name.endswith((".timer", ".path"))},
+            {"aos-kuksa-provider-renew.timer"},
+        )
+        self.assertEqual(
+            {name for name in names if "renew" in name},
+            {"aos-kuksa-provider-renew", "aos-kuksa-provider-renew.service",
+             "aos-kuksa-provider-renew.timer"},
+        )
 
     def test_unrelated_service_kac_sources_remain_frozen(self) -> None:
         root = validate_kac_factory_integration.ROOT
